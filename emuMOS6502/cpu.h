@@ -113,4 +113,11 @@ private:
 	void sty_zp();
 	void sty_zpx();
 
+	void tax();
+	void tay();
+	void tsx();
+	void txa();
+	void txs();
+	void tya();
+
 };

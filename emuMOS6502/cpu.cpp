@@ -576,6 +576,44 @@ void Cpu::sty_zpx()
 	mem->write((uint8_t)(fetch() + x), y);
 }
 
+// TRANSFER
+
+void Cpu::tax()
+{
+	x = set_nz(a);
+}
+
+void Cpu::tay()
+{
+	y = set_nz(a);
+}
+
+void Cpu::tsx()
+{
+	x = set_nz(sp);
+}
+
+void Cpu::txa()
+{
+	a = set_nz(x);
+}
+
+void Cpu::txs()
+{
+	sp = x;
+}
+
+void Cpu::tya()
+{
+	a = set_nz(y);
+}
+
+
+
+
+
+
+
 uint16_t Cpu::read16(uint16_t addr)
 {
 	return (uint16_t)(this->mem->read(addr) | this->mem->read((uint16_t)(addr + 1)) << 8);
@@ -667,6 +705,13 @@ int Cpu::execute(uint8_t op) {
 	case 0x8C: sty_abs(); return 4; //STY
 	case 0x84: sty_zp(); return 3; //STY
 	case 0x94: sty_zpx(); return 4; //STY
+
+	case 0xAA: tax(); return 2; //TAX
+	case 0xA8: tay(); return 2; //TAY
+	case 0xBA: tsx(); return 2; //TSX
+	case 0x8A: txa(); return 2; //TXA
+	case 0x9A: txs(); return 2; //TXS
+	case 0x98: tya(); return 2; //TYA
 
 	case 0xEA: return 2; //NOP
 // остальные инструкции
