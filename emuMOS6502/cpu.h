@@ -35,7 +35,9 @@ private:
 	uint8_t fetch();
 	uint16_t fetch16();
 	uint16_t indexed(uint16_t base, uint8_t index, int* crossed);
-
+	int32_t sign_extend(int32_t v);
+	void adc_binary(uint8_t m);
+	void adc(uint8_t m);
 
 	void inx();
 	void iny();
@@ -120,4 +122,12 @@ private:
 	void txs();
 	void tya();
 
+	void adc_imm();
+	void adc_abs();
+	void adc_zp();
+	void adc_zpx();
+	void adc_izx();
+	int adc_izy();
+	int adc_abx();
+	int adc_aby();
 };

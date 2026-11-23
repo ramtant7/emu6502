@@ -4,14 +4,14 @@
 #include "memory.h"
 
 enum {
-	FLAG_C = 0x01,
-	FLAG_Z = 0x02,
-	FLAG_I = 0x04,
-	FLAG_D = 0x08,
-	FLAG_B = 0x10,
-	FLAG_U = 0x20,
-	FLAG_V = 0x40,
-	FLAG_N = 0x80,
+	FLAG_C = 0x01, //Carry                  вылез за границы байта
+	FLAG_Z = 0x02, //Zero result
+	FLAG_I = 0x04, //Interrupt disable
+	FLAG_D = 0x08, //Decimal mode
+	FLAG_B = 0x10, //Break command
+	FLAG_U = 0x20, //дополнительный регистр
+	FLAG_V = 0x40, //Overflow               вылез за знаковую границу байта
+	FLAG_N = 0x80, //Negative result
 };
 
 
@@ -134,6 +134,50 @@ uint16_t Cpu::indexed(uint16_t base, uint8_t index, int* crossed)
 	*crossed = (base ^ addr) > 0xFF;
 	return addr;
 }
+
+int32_t Cpu::sign_extend(int32_t v)
+{
+	if (v >= 0x80) { return v - 0x100; }
+	else { return v; }
+}
+
+void Cpu::adc_binary(uint8_t m)
+{
+	uint32_t sum = a + m + (p & FLAG_C);
+	set_flag(FLAG_C, sum > 0xFF);
+	set_flag(FLAG_V, ~(a ^ m) & (a ^ sum) & 0x80); // рассматривает 4 случая сложения двух знаковых чисел от -127 до 127
+	a = set_nz((uint8_t)sum);
+}
+
+void Cpu::adc(uint8_t m)
+{
+	if (!(p & FLAG_D))
+	{
+		adc_binary(m); // выполняем если двоичный режим
+	}
+	else // выполняем если десятичный режим
+	{
+		int32_t carry = p & FLAG_C;
+		int32_t lo = (a & 0x0F) + (m & 0x0F) + carry;
+		if (lo >= 0x0A) { lo = ((lo + 0x06) & 0x0F) + 0x10; } // исправил ошибку но хз почему заработало
+		int32_t sum = (a & 0xF0) + (m & 0xF0) + lo;
+		if (sum >= 0xA0) { sum = sum + 0x60; }
+
+		int32_t signed_sum = sign_extend(a & 0xF0) + sign_extend(m & 0xF0) + lo;
+
+		set_flag(FLAG_Z, !(uint8_t)(a + m + carry));
+		set_flag(FLAG_N, (uint32_t)signed_sum & 0x80);
+		set_flag(FLAG_V, signed_sum < -128 || signed_sum > 127);
+		set_flag(FLAG_C, sum >= 0x100);
+
+		a = (uint8_t)sum;
+
+	}
+}
+
+
+
+
 
 
 
@@ -608,8 +652,66 @@ void Cpu::tya()
 	a = set_nz(y);
 }
 
+// ADC
 
+void Cpu::adc_imm()
+{
+	uint8_t m = fetch();
+	adc(m);
+}
 
+void Cpu::adc_abs()
+{
+	uint8_t m = mem->read(fetch16());
+	adc(m);
+}
+
+void Cpu::adc_zp()
+{
+	uint8_t m = mem->read(fetch());
+	adc(m);
+}
+
+void Cpu::adc_zpx()
+{
+	uint16_t addr = (uint8_t)(fetch() + x);
+	uint8_t m = mem->read(addr);
+	adc(m);
+}
+
+void Cpu::adc_izx()
+{
+	uint16_t addr = read16_in_page((uint8_t)(fetch() + x));
+	uint8_t m = mem->read(addr);
+	adc(m);
+}
+
+int Cpu::adc_izy()
+{
+	int crossed;
+	uint16_t addr = indexed(read16_in_page(fetch()), y, &crossed);
+	uint8_t m = mem->read(addr);
+	adc(m);
+	return crossed;
+}
+
+int Cpu::adc_abx()
+{
+	int crossed;
+	uint16_t addr = indexed(fetch16(), x, &crossed);
+	uint8_t m = mem->read(addr);
+	adc(m);
+	return crossed;
+}
+
+int Cpu::adc_aby()
+{
+	int crossed;
+	uint16_t addr = indexed(fetch16(), y, &crossed);
+	uint8_t m = mem->read(addr);
+	adc(m);
+	return crossed;
+}
 
 
 
@@ -712,6 +814,15 @@ int Cpu::execute(uint8_t op) {
 	case 0x8A: txa(); return 2; //TXA
 	case 0x9A: txs(); return 2; //TXS
 	case 0x98: tya(); return 2; //TYA
+
+	case 0x69: adc_imm(); return 2; //ADC
+	case 0x6D: adc_abs(); return 4; //ADC
+	case 0x65: adc_zp(); return 3; //ADC
+	case 0x75: adc_zpx(); return 4; //ADC
+	case 0x61: adc_izx(); return 6; //ADC
+	case 0x71: return 5 + adc_izy(); //ADC
+	case 0x7D: return 4 + adc_abx(); //ADC
+	case 0x79: return 4 + adc_aby(); //ADC
 
 	case 0xEA: return 2; //NOP
 // остальные инструкции
