@@ -159,7 +159,7 @@ void Cpu::adc(uint8_t m)
 	{
 		int32_t carry = p & FLAG_C;
 		int32_t lo = (a & 0x0F) + (m & 0x0F) + carry;
-		if (lo >= 0x0A) { lo = ((lo + 0x06) & 0x0F) + 0x10; } // исправил ошибку но хз почему заработало
+		if (lo >= 0x0A) { lo = ((lo + 0x06) & 0x0F) + 0x10; }
 		int32_t sum = (a & 0xF0) + (m & 0xF0) + lo;
 		if (sum >= 0xA0) { sum = sum + 0x60; }
 
@@ -175,11 +175,31 @@ void Cpu::adc(uint8_t m)
 	}
 }
 
+uint8_t Cpu::asl(uint8_t v)
+{
+	set_flag(FLAG_C, v & 0x80);
+	return set_nz((uint8_t)(v << 1));
+}
 
+uint8_t Cpu::lsr(uint8_t v)
+{
+	set_flag(FLAG_C, v & 0x01);
+	return set_nz((uint8_t)(v >> 1));
+}
 
+uint8_t Cpu::rol(uint8_t v)
+{
+	int in = p & FLAG_C;
+	set_flag(FLAG_C, v & 0x80);
+	return set_nz((uint8_t)(v << 1 | in));
+}
 
-
-
+uint8_t Cpu::ror(uint8_t v)
+{
+	int in = p & FLAG_C;
+	set_flag(FLAG_C, v & 0x01);
+	return set_nz((uint8_t)(v >> 1 | in << 7));
+}
 
 void Cpu::push(uint8_t v)
 {
@@ -713,6 +733,162 @@ int Cpu::adc_aby()
 	return crossed;
 }
 
+// ASL
+
+void Cpu::asl_abs()
+{
+	uint16_t addr = fetch16();
+	uint8_t value = mem->read(addr);
+	uint8_t result = asl(value);
+	mem->write(addr, result);
+}
+
+void Cpu::asl_zp()
+{
+	uint16_t addr = fetch();
+	uint8_t value = mem->read(addr);
+	uint8_t result = asl(value);
+	mem->write(addr, result);
+}
+
+void Cpu::asl_zpx()
+{
+	uint16_t addr = (uint8_t)(fetch() + x);
+	uint8_t value = mem->read(addr);
+	uint8_t result = asl(value);
+	mem->write(addr, result);
+}
+
+void Cpu::asl_a()
+{
+	a = asl(a);
+}
+
+void Cpu::asl_abx()
+{
+	uint16_t addr = fetch16() + x;
+	uint8_t value = mem->read(addr);
+	uint8_t result = asl(value);
+	mem->write(addr, result);
+}
+
+// LSR
+
+void Cpu::lsr_abs()
+{
+	uint16_t addr = fetch16();
+	uint8_t value = mem->read(addr);
+	uint8_t result = lsr(value);
+	mem->write(addr, result);
+}
+
+void Cpu::lsr_zp()
+{
+	uint16_t addr = fetch();
+	uint8_t value = mem->read(addr);
+	uint8_t result = lsr(value);
+	mem->write(addr, result);
+}
+
+void Cpu::lsr_zpx()
+{
+	uint16_t addr = (uint8_t)(fetch() + x);
+	uint8_t value = mem->read(addr);
+	uint8_t result = lsr(value);
+	mem->write(addr, result);
+}
+
+void Cpu::lsr_a()
+{
+	a = lsr(a);
+}
+
+void Cpu::lsr_abx()
+{
+	uint16_t addr = fetch16() + x;
+	uint8_t value = mem->read(addr);
+	uint8_t result = lsr(value);
+	mem->write(addr, result);
+}
+
+// ROL
+
+void Cpu::rol_abs()
+{
+	uint16_t addr = fetch16();
+	uint8_t value = mem->read(addr);
+	uint8_t result = rol(value);
+	mem->write(addr, result);
+}
+
+void Cpu::rol_zp()
+{
+	uint16_t addr = fetch();
+	uint8_t value = mem->read(addr);
+	uint8_t result = rol(value);
+	mem->write(addr, result);
+}
+
+void Cpu::rol_zpx()
+{
+	uint16_t addr = (uint8_t)(fetch() + x);
+	uint8_t value = mem->read(addr);
+	uint8_t result = rol(value);
+	mem->write(addr, result);
+}
+
+void Cpu::rol_a()
+{
+	a = rol(a);
+}
+
+void Cpu::rol_abx()
+{
+	uint16_t addr = fetch16() + x;
+	uint8_t value = mem->read(addr);
+	uint8_t result = rol(value);
+	mem->write(addr, result);
+}
+
+// ROR
+
+void Cpu::ror_abs()
+{
+	uint16_t addr = fetch16();
+	uint8_t value = mem->read(addr);
+	uint8_t result = ror(value);
+	mem->write(addr, result);
+}
+
+void Cpu::ror_zp()
+{
+	uint16_t addr = fetch();
+	uint8_t value = mem->read(addr);
+	uint8_t result = ror(value);
+	mem->write(addr, result);
+}
+
+void Cpu::ror_zpx()
+{
+	uint16_t addr = (uint8_t)(fetch() + x);
+	uint8_t value = mem->read(addr);
+	uint8_t result = ror(value);
+	mem->write(addr, result);
+}
+
+void Cpu::ror_a()
+{
+	a = ror(a);
+}
+
+void Cpu::ror_abx()
+{
+	uint16_t addr = fetch16() + x;
+	uint8_t value = mem->read(addr);
+	uint8_t result = ror(value);
+	mem->write(addr, result);
+}
+
 
 
 
@@ -823,6 +999,30 @@ int Cpu::execute(uint8_t op) {
 	case 0x71: return 5 + adc_izy(); //ADC
 	case 0x7D: return 4 + adc_abx(); //ADC
 	case 0x79: return 4 + adc_aby(); //ADC
+
+	case 0x0E: asl_abs(); return 6; //ALS
+	case 0x06: asl_zp(); return 5; //ALS
+	case 0x16: asl_zpx(); return 6; //ALS
+	case 0x0A: asl_a(); return 2; //ALS
+	case 0x1E: asl_abx(); return 7; //ALS
+
+	case 0x4E: lsr_abs(); return 6; //LSR
+	case 0x46: lsr_zp(); return 5; //LSR
+	case 0x56: lsr_zpx(); return 6; //LSR
+	case 0x4A: lsr_a(); return 2; //LSR
+	case 0x5E: lsr_abx(); return 7; //LSR
+
+	case 0x2E: rol_abs(); return 6; //ROL
+	case 0x26: rol_zp(); return 5; //ROL
+	case 0x36: rol_zpx(); return 6; //ROL
+	case 0x2A: rol_a(); return 2; //ROL
+	case 0x3E: rol_abx(); return 7; //ROL
+
+	case 0x6E: ror_abs(); return 6; //ROR
+	case 0x66: ror_zp(); return 5; //ROR
+	case 0x76: ror_zpx(); return 6; //ROR
+	case 0x6A: ror_a(); return 2; //ROR
+	case 0x7E: ror_abx(); return 7; //ROR
 
 	case 0xEA: return 2; //NOP
 // остальные инструкции
