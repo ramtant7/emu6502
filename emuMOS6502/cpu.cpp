@@ -201,14 +201,32 @@ uint8_t Cpu::ror(uint8_t v)
 	return set_nz((uint8_t)(v >> 1 | in << 7));
 }
 
+void Cpu::compare(uint8_t reg, uint8_t v)
+{
+	set_flag(FLAG_C, reg >= v);
+	set_nz((uint8_t)(reg - v));
+}
+
 void Cpu::push(uint8_t v)
 {
 	mem->write((uint16_t)(0x100 | sp--), v);
 }
 
+void Cpu::push16(uint16_t v)
+{
+	push((uint8_t)(v >> 8));
+	push((uint8_t)v);
+}
+
 uint8_t Cpu::pull()
 {
 	return mem->read((uint16_t)(0x100 | ++sp));
+}
+
+uint16_t Cpu::pull16()
+{
+	uint8_t lo = pull();
+	return (uint16_t)(lo | pull() << 8);
 }
 
 void Cpu::push_a() 
@@ -889,6 +907,137 @@ void Cpu::ror_abx()
 	mem->write(addr, result);
 }
 
+// Jump to location/subroutine
+
+void Cpu::jmp_abs()
+{
+	pc = fetch16();
+}
+
+void Cpu::jmp_ind()
+{
+	pc = read16_in_page(fetch16());
+}
+
+void Cpu::jsr()
+{
+	uint8_t lo = fetch();
+	push16(pc);
+	pc = (uint16_t)(lo | mem->read(pc) << 8);
+}
+
+// Return from interrupt/subroutine
+
+void Cpu::rti()
+{
+	pull_p();
+	pc = pull16();
+}
+
+void Cpu::rts()
+{
+	pc = (uint16_t)(pull16() + 1);
+}
+
+// CMP 
+
+void Cpu::cmp_imm()
+{
+	uint8_t v = fetch();
+	compare(a, v);
+}
+
+void Cpu::cmp_abs()
+{
+	uint16_t addr = fetch16();
+	compare(a, mem->read(addr));
+}
+
+void Cpu::cmp_zp()
+{
+	uint16_t addr = fetch();
+	compare(a, mem->read(addr));
+}
+
+void Cpu::cmp_zpx()
+{
+	uint16_t addr = (uint8_t)(fetch() + x);
+	compare(a, mem->read(addr));
+}
+
+void Cpu::cmp_izx()
+{
+	uint16_t addr = read16_in_page((uint8_t)(fetch() + x));
+	compare(a, mem->read(addr));
+}
+
+int Cpu::cmp_izy()
+{
+	int crossed;
+	uint16_t addr = indexed(read16_in_page(fetch()), y, &crossed);
+	compare(a, mem->read(addr));
+	return(crossed);
+}
+
+int Cpu::cmp_abx()
+{
+	int crossed;
+	uint16_t addr = indexed(fetch16(), x, &crossed);
+	compare(a, mem->read(addr));
+	return(crossed);
+}
+
+int Cpu::cmp_aby()
+{
+	int crossed;
+	uint16_t addr = indexed(fetch16(), y, &crossed);
+	compare(a, mem->read(addr));
+	return(crossed);
+}
+
+// CPX
+
+void Cpu::cpx_imm()
+{
+	uint8_t v = fetch();
+	compare(x, v);
+}
+
+void Cpu::cpx_abs()
+{
+	uint16_t addr = fetch16();
+	compare(x, mem->read(addr));
+}
+
+void Cpu::cpx_zp()
+{
+	uint16_t addr = fetch();
+	compare(x, mem->read(addr));
+}
+
+// CPY
+
+void Cpu::cpy_imm()
+{
+	uint8_t v = fetch();
+	compare(y, v);
+}
+
+void Cpu::cpy_abs()
+{
+	uint16_t addr = fetch16();
+	compare(y, mem->read(addr));
+}
+
+void Cpu::cpy_zp()
+{
+	uint16_t addr = fetch();
+	compare(y, mem->read(addr));
+}
+
+
+
+
 
 
 
@@ -1024,8 +1173,32 @@ int Cpu::execute(uint8_t op) {
 	case 0x6A: ror_a(); return 2; //ROR
 	case 0x7E: ror_abx(); return 7; //ROR
 
+	case 0x4C: jmp_abs(); return 3; //JMP
+	case 0x6C: jmp_ind(); return 5; //JMP
+	case 0x20: jsr(); return 6; //JSR
+
+	case 0x40: rti(); return 6; //RTI
+	case 0x60: rts(); return 6; //RTS
+
+	case 0xC9: cmp_imm(); return 2;
+	case 0xCD: cmp_abs(); return 4;
+	case 0xC5: cmp_zp(); return 3;
+	case 0xD5: cmp_zpx(); return 4; //
+	case 0xC1: cmp_izx(); return 6;
+	case 0xD1: return 5 + cmp_izy();
+	case 0xDD: return 4 + cmp_abx();
+	case 0xD9: return 4 + cmp_aby();
+
+	case 0xE0: cpx_imm(); return 2;
+	case 0xEC: cpx_abs(); return 4;
+	case 0xE4: cpx_zp(); return 3;
+
+	case 0xC0: cpy_imm(); return 2;
+	case 0xCC: cpy_abs(); return 4;
+	case 0xC4: cpy_zp(); return 3;
+
+
 	case 0xEA: return 2; //NOP
-// остальные инструкции
 
 	default:
 		return -1;

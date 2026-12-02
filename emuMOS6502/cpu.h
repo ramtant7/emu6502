@@ -42,6 +42,7 @@ private:
 	uint8_t lsr(uint8_t v);
 	uint8_t rol(uint8_t v);
 	uint8_t ror(uint8_t v);
+	void compare(uint8_t reg, uint8_t v);
 
 	void inx();
 	void iny();
@@ -49,7 +50,9 @@ private:
 	void dey();
 
 	uint8_t pull();
+	uint16_t pull16();
 	void push(uint8_t v);
+	void push16(uint16_t v);
 	void push_a();
 	void pull_a();
 	void push_p();
@@ -158,4 +161,28 @@ private:
 	void ror_zpx();
 	void ror_a();
 	void ror_abx();
+
+	void jmp_abs();
+	void jmp_ind();
+	void jsr();
+
+	void rti();
+	void rts();
+
+	void cmp_imm();
+	void cmp_abs();
+	void cmp_zp();
+	void cmp_zpx();
+	void cmp_izx();
+	int cmp_izy();
+	int cmp_abx();
+	int cmp_aby();
+
+	void cpx_imm();
+	void cpx_abs();
+	void cpx_zp();
+
+	void cpy_imm();
+	void cpy_abs();
+	void cpy_zp();
 };
