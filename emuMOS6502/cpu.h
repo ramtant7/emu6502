@@ -38,6 +38,7 @@ private:
 	int32_t sign_extend(int32_t v);
 	void adc_binary(uint8_t m);
 	void adc(uint8_t m);
+	void sbc(uint8_t m);
 	uint8_t asl(uint8_t v);
 	uint8_t lsr(uint8_t v);
 	uint8_t rol(uint8_t v);
@@ -185,4 +186,13 @@ private:
 	void cpy_imm();
 	void cpy_abs();
 	void cpy_zp();
+
+	void sbc_imm();
+	void sbc_abs();
+	void sbc_zp();
+	void sbc_zpx();
+	void sbc_izx();
+	int sbc_izy();
+	int sbc_abx();
+	int sbc_aby();
 };

@@ -175,6 +175,38 @@ void Cpu::adc(uint8_t m)
 	}
 }
 
+void Cpu::sbc(uint8_t m)
+{
+
+
+	if (!(p & FLAG_D)) 
+	{  
+		adc_binary((uint8_t)~m);
+	}
+	else
+	{
+
+		int lo = (a & 0x0F) - (m & 0x0F) - !(p & FLAG_C);
+		if (lo < 0)
+		{
+			lo = (int)((unsigned)(lo - 0x06) & 0x0Fu) - 0x10;
+		}
+		int r = (a & 0xF0) - (m & 0xF0) + lo;
+		if (r < 0) { r = r - 0x60; }
+
+		uint32_t sum = a + (uint8_t)~m + (p & FLAG_C);
+
+		set_flag(FLAG_Z, !(uint8_t)(sum & 0xFF));
+		set_flag(FLAG_N, (uint8_t)(sum & 0x80));
+		//set_nz((uint8_t)sum);
+		set_flag(FLAG_C, sum > 0xFF);
+		set_flag(FLAG_V, ~(a ^ ~m) & (a ^ sum) & 0x80);
+
+		a = (uint8_t)r;
+	}
+}
+
+
 uint8_t Cpu::asl(uint8_t v)
 {
 	set_flag(FLAG_C, v & 0x80);
@@ -1035,7 +1067,66 @@ void Cpu::cpy_zp()
 	compare(y, mem->read(addr));
 }
 
+// SBC
 
+void Cpu::sbc_imm()
+{
+	uint8_t m = fetch();
+	sbc(m);
+}
+
+void Cpu::sbc_abs()
+{
+	uint8_t m = mem->read(fetch16());
+	sbc(m);
+}
+
+void Cpu::sbc_zp()
+{
+	uint8_t m = mem->read(fetch());
+	sbc(m);
+}
+
+void Cpu::sbc_zpx()
+{
+	uint16_t addr = (uint8_t)(fetch() + x);
+	uint8_t m = mem->read(addr);
+	sbc(m);
+}
+
+void Cpu::sbc_izx()
+{
+	uint16_t addr = read16_in_page((uint8_t)(fetch() + x));
+	uint8_t m = mem->read(addr);
+	sbc(m);
+}
+
+int Cpu::sbc_izy()
+{
+	int crossed;
+	uint16_t addr = indexed(read16_in_page(fetch()), y, &crossed);
+	uint8_t m = mem->read(addr);
+	sbc(m);
+	return crossed;
+}
+
+int Cpu::sbc_abx()
+{
+	int crossed;
+	uint16_t addr = indexed(fetch16(), x, &crossed);
+	uint8_t m = mem->read(addr);
+	sbc(m);
+	return crossed;
+}
+
+int Cpu::sbc_aby()
+{
+	int crossed;
+	uint16_t addr = indexed(fetch16(), y, &crossed);
+	uint8_t m = mem->read(addr);
+	sbc(m);
+	return crossed;
+}
 
 
 
@@ -1197,6 +1288,14 @@ int Cpu::execute(uint8_t op) {
 	case 0xCC: cpy_abs(); return 4;
 	case 0xC4: cpy_zp(); return 3;
 
+	case 0xE9: sbc_imm(); return 2;
+	case 0xED: sbc_abs(); return 4;
+	case 0xE5: sbc_zp(); return 3;
+	case 0xF5: sbc_zpx(); return 4;
+	case 0xE1: sbc_izx(); return 6;
+	case 0xF1: return 5 + sbc_izy();
+	case 0xFD: return 4 + sbc_abx();
+	case 0xF9: return 4 + sbc_aby();
 
 	case 0xEA: return 2; //NOP
 
