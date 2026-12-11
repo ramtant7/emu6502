@@ -44,6 +44,8 @@ private:
 	uint8_t rol(uint8_t v);
 	uint8_t ror(uint8_t v);
 	void compare(uint8_t reg, uint8_t v);
+	uint16_t branch(int taken);
+	void bit(uint8_t v);
 
 	void inx();
 	void iny();
@@ -195,4 +197,26 @@ private:
 	int sbc_izy();
 	int sbc_abx();
 	int sbc_aby();
+
+	void inc_abs();
+	void inc_zp();
+	void inc_zpx();
+	void inc_abx();
+
+	void dec_abs();
+	void dec_zp();
+	void dec_zpx();
+	void dec_abx();
+
+	int bcc();
+	int bcs();
+	int beq();
+	int bne();
+	int bmi();
+	int bpl();
+	int bvc();
+	int bvs();
+
+	void bit_abs();
+	void bit_zp();
 };

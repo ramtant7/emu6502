@@ -239,6 +239,35 @@ void Cpu::compare(uint8_t reg, uint8_t v)
 	set_nz((uint8_t)(reg - v));
 }
 
+uint16_t Cpu::branch(int taken)
+{
+	uint8_t off = fetch();
+	uint16_t target;
+
+	if (!taken) { return 2; }
+
+	if (off & 0x80){
+		target = (uint16_t)(pc + off - 0x100);
+	}
+	else{
+		target = (uint16_t)(pc + off);
+	}
+
+	int crossed = (target ^ pc) > 0xFF;
+	pc = target;
+	return 3 + crossed;
+}
+
+void Cpu::bit(uint8_t v)
+{
+	if (a & v){
+		p = (uint8_t)((p & ~(FLAG_N | FLAG_V | FLAG_Z)) | (v & (FLAG_N | FLAG_V)));
+	}
+	else{
+		p = (uint8_t)((p & ~(FLAG_N | FLAG_V | FLAG_Z)) | (v & (FLAG_N | FLAG_V)) | FLAG_Z);
+	}
+}
+
 void Cpu::push(uint8_t v)
 {
 	mem->write((uint16_t)(0x100 | sp--), v);
@@ -1128,6 +1157,135 @@ int Cpu::sbc_aby()
 	return crossed;
 }
 
+// INC
+
+void Cpu::inc_abs()
+{
+	uint16_t addr = fetch16();
+	uint8_t v = mem->read(addr);
+	mem->write(addr, set_nz((uint8_t)(v + 1)));
+}
+
+void Cpu::inc_zp()
+{
+	uint16_t addr = fetch();
+	uint8_t v = mem->read(addr);
+	mem->write(addr, set_nz((uint8_t)(v + 1)));
+}
+
+void Cpu::inc_zpx()
+{
+	uint16_t addr = (uint8_t)(fetch() + x);
+	uint8_t v = mem->read(addr);
+	mem->write(addr, set_nz((uint8_t)(v + 1)));
+}
+
+void Cpu::inc_abx()
+{
+	int crossed;
+	uint16_t addr = indexed(fetch16(), x, &crossed);
+	uint8_t v = mem->read(addr);
+	mem->write(addr, set_nz((uint8_t)(v + 1)));
+}
+
+// DEC
+
+void Cpu::dec_abs()
+{
+	uint16_t addr = fetch16();
+	uint8_t v = mem->read(addr);
+	mem->write(addr, set_nz((uint8_t)(v - 1)));
+}
+
+void Cpu::dec_zp()
+{
+	uint16_t addr = fetch();
+	uint8_t v = mem->read(addr);
+	mem->write(addr, set_nz((uint8_t)(v - 1)));
+}
+
+void Cpu::dec_zpx()
+{
+	uint16_t addr = (uint8_t)(fetch() + x);
+	uint8_t v = mem->read(addr);
+	mem->write(addr, set_nz((uint8_t)(v - 1)));
+}
+
+void Cpu::dec_abx()
+{
+	int crossed;
+	uint16_t addr = indexed(fetch16(), x, &crossed);
+	uint8_t v = mem->read(addr);
+	mem->write(addr, set_nz((uint8_t)(v - 1)));
+}
+
+// BRANCH WITH CONDITION
+
+int Cpu::bcc()
+{
+	return branch(!(p & FLAG_C));
+}
+
+int Cpu::bcs()
+{
+	return branch(p & FLAG_C);
+}
+
+int Cpu::beq()
+{
+	return branch(p & FLAG_Z);
+}
+
+int Cpu::bne()
+{
+	return branch(!(p & FLAG_Z));
+}
+
+int Cpu::bmi()
+{
+	return branch(p & FLAG_N);
+}
+
+int Cpu::bpl()
+{
+	return branch(!(p & FLAG_N));
+}
+
+int Cpu::bvc()
+{
+	return branch(!(p & FLAG_V));
+}
+
+int Cpu::bvs()
+{
+	return branch(p & FLAG_V);
+}
+
+// BIT
+
+void Cpu::bit_abs()
+{
+	uint16_t addr = fetch16();
+	uint8_t v = mem->read(addr);
+	bit(v);
+}
+
+void Cpu::bit_zp()
+{
+	uint16_t addr = fetch();
+	uint8_t v = mem->read(addr);
+	bit(v);
+}
+
+// BRK
+
+void Cpu::brk()
+{
+	push16((uint16_t)(pc + 1));
+	push_p();
+	set_flag(FLAG_I, 1);
+	pc = read16(0xFFFE);
+}
 
 
 
@@ -1271,31 +1429,55 @@ int Cpu::execute(uint8_t op) {
 	case 0x40: rti(); return 6; //RTI
 	case 0x60: rts(); return 6; //RTS
 
-	case 0xC9: cmp_imm(); return 2;
-	case 0xCD: cmp_abs(); return 4;
-	case 0xC5: cmp_zp(); return 3;
-	case 0xD5: cmp_zpx(); return 4; //
-	case 0xC1: cmp_izx(); return 6;
-	case 0xD1: return 5 + cmp_izy();
-	case 0xDD: return 4 + cmp_abx();
-	case 0xD9: return 4 + cmp_aby();
+	case 0xC9: cmp_imm(); return 2; //CMP
+	case 0xCD: cmp_abs(); return 4; //CMP
+	case 0xC5: cmp_zp(); return 3; //CMP
+	case 0xD5: cmp_zpx(); return 4; //CMP
+	case 0xC1: cmp_izx(); return 6; //CMP
+	case 0xD1: return 5 + cmp_izy(); //CMP
+	case 0xDD: return 4 + cmp_abx(); //CMP
+	case 0xD9: return 4 + cmp_aby(); //CMP
 
-	case 0xE0: cpx_imm(); return 2;
-	case 0xEC: cpx_abs(); return 4;
-	case 0xE4: cpx_zp(); return 3;
+	case 0xE0: cpx_imm(); return 2; //CPX
+	case 0xEC: cpx_abs(); return 4; //CPX
+	case 0xE4: cpx_zp(); return 3; //CPX
 
-	case 0xC0: cpy_imm(); return 2;
-	case 0xCC: cpy_abs(); return 4;
-	case 0xC4: cpy_zp(); return 3;
+	case 0xC0: cpy_imm(); return 2; //CPY
+	case 0xCC: cpy_abs(); return 4; //CPY
+	case 0xC4: cpy_zp(); return 3; //CPY
 
-	case 0xE9: sbc_imm(); return 2;
-	case 0xED: sbc_abs(); return 4;
-	case 0xE5: sbc_zp(); return 3;
-	case 0xF5: sbc_zpx(); return 4;
-	case 0xE1: sbc_izx(); return 6;
-	case 0xF1: return 5 + sbc_izy();
-	case 0xFD: return 4 + sbc_abx();
-	case 0xF9: return 4 + sbc_aby();
+	case 0xE9: sbc_imm(); return 2; //SBC
+	case 0xED: sbc_abs(); return 4; //SBC
+	case 0xE5: sbc_zp(); return 3; //SBC
+	case 0xF5: sbc_zpx(); return 4; //SBC
+	case 0xE1: sbc_izx(); return 6; //SBC
+	case 0xF1: return 5 + sbc_izy(); //SBC
+	case 0xFD: return 4 + sbc_abx(); //SBC
+	case 0xF9: return 4 + sbc_aby(); //SBC
+
+	case 0xEE: inc_abs(); return 6; //INC
+	case 0xE6: inc_zp(); return 5; //INC
+	case 0xF6: inc_zpx(); return 6; //INC
+	case 0xFE: inc_abx(); return 7; //INC
+
+	case 0xCE: dec_abs(); return 6; //DEC
+	case 0xC6: dec_zp(); return 5; //DEC
+	case 0xD6: dec_zpx(); return 6; //DEC
+	case 0xDE: dec_abx(); return 7; //DEC
+
+	case 0x90: return bcc(); //BCC
+	case 0xB0: return bcs(); //BCS
+	case 0xF0: return beq(); //BEQ
+	case 0xD0: return bne(); //BNE
+	case 0x30: return bmi(); //BMI
+	case 0x10: return bpl(); //BPL
+	case 0x50: return bvc(); //BVC
+	case 0x70: return bvs(); //BVS
+
+	case 0x2C: bit_abs(); return 4; //BIT
+	case 0x24: bit_zp(); return 3; //BIT
+
+	case 0x00: brk(); return 7; //BRK
 
 	case 0xEA: return 2; //NOP
 
