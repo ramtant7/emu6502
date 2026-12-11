@@ -219,4 +219,6 @@ private:
 
 	void bit_abs();
 	void bit_zp();
+
+	void brk();
 };
